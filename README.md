@@ -1,5 +1,7 @@
 # 라즈베리파이 영상 목록 편집기 (Vercel)
 
+편집 주소: https://i-playlist-editor.vercel.app
+
 브라우저에서 Pi의 YouTube 재생 목록을 수정·삭제·순서 변경하고 **저장하기**를 누르면, Pi가 10초 안팎으로 새 목록을 받아 반영합니다.
 
 ## 구성

@@ -1,5 +1,5 @@
-# 첫 줄의 주소를 내 Vercel 주소로 바꾼 뒤 전체를 붙여 넣으세요
-PI_PLAYLIST_URL="https://여기에-내-주소.vercel.app"
+# 전체를 복사해서 Pi 터미널에 붙여 넣으세요
+PI_PLAYLIST_URL="https://i-playlist-editor.vercel.app"
 base64 -d > ~/pi-playlist-setup.sh.gz <<'__B64__'
 H4sIAAAAAAACA51ae3PUVpb/X5/iWmBaCi11Nwwh6bZMEeMEF+Ex2CTD2l6X3LrtVlBLWknttsd2
 FUm8lAe8C9nBxGTsrFMhybDF1noJW8PUktrvMn+61d9hz7n3Sq1+QNilCrce9557nr9z7rk6NlJY
