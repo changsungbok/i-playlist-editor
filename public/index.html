@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>라즈베리파이 영상 목록</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--text:#1d1f23;--muted:#6b7280;--line:#e5e7eb;--accent:#e11d48;--ok:#059669;--warn:#b45309}
+  @media (prefers-color-scheme:dark){:root{--bg:#111316;--card:#1b1e23;--text:#eceef1;--muted:#9aa1ab;--line:#2c3038}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:24px 16px 120px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  input[type=text],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit}
+  input.bad{border-color:var(--accent)}
+  button{font:inherit;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:10px;padding:8px 12px;cursor:pointer}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .row{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .row:first-child{border-top:0}
+  .num{width:22px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;flex:none}
+  .thumb{width:96px;height:54px;border-radius:8px;object-fit:cover;background:var(--line);flex:none}
+  .grow{flex:1;min-width:0}
+  .btns{display:flex;gap:4px;flex:none}
+  .btns button{padding:6px 9px}
+  .add{display:flex;gap:8px;margin-top:14px}
+  .add input{flex:1}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px}
+  .bar .in{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center}
+  .status{flex:1;font-size:14px;color:var(--muted)}
+  .status.ok{color:var(--ok)} .status.err{color:var(--accent)} .status.dirty{color:var(--warn)}
+  .hidden{display:none}
+  .open{font-size:13px;color:var(--muted);text-decoration:none}
+  @media (max-width:520px){.thumb{width:64px;height:36px}.num{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>라즈베리파이 영상 목록</h1>
+  <p class="sub">링크를 고치거나 지우고 <b>저장</b>을 누르면 Pi에 몇 초 안에 반영돼요.</p>
+
+  <section id="login" class="card hidden">
+    <form id="loginForm">
+      <label for="pw">관리 비밀번호</label>
+      <div class="add" style="margin-top:8px">
+        <input id="pw" type="password" autocomplete="current-password" required>
+        <button class="primary">들어가기</button>
+      </div>
+      <p id="loginMsg" class="status err"></p>
+    </form>
+  </section>
+
+  <section id="editor" class="hidden">
+    <div class="card"><div id="list"></div>
+      <form id="addForm" class="add">
+        <input id="newUrl" type="text" placeholder="YouTube 링크 붙여넣기 (여러 줄 가능)" autocomplete="off">
+        <button>추가</button>
+      </form>
+    </div>
+    <p class="sub" style="margin-top:12px"><a href="#" id="logout" class="open">로그아웃</a></p>
+  </section>
+</main>
+
+<div id="bar" class="bar hidden"><div class="in">
+  <span id="status" class="status"></span>
+  <button id="reload">되돌리기</button>
+  <button id="save" class="primary">저장하기</button>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let items = [], saved = '', password = localStorage.getItem('pi-admin-pw') || '';
+
+function videoId(v){
+  v = String(v||'').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+  const m = v.match(/(?:youtu\.be\/|[?&]v=|youtube\.com\/(?:embed|shorts|live)\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+const dirty = () => JSON.stringify(items) !== saved;
+
+function setStatus(text, kind=''){ const s=$('status'); s.textContent=text; s.className='status '+kind; }
+function refreshStatus(){
+  const bad = items.filter(v=>!videoId(v)).length;
+  $('save').disabled = !dirty() || bad>0 || !items.length;
+  $('reload').disabled = !dirty();
+  if (bad) setStatus(`올바르지 않은 링크 ${bad}개를 고쳐 주세요.`, 'err');
+  else if (!items.length) setStatus('영상이 최소 1개는 있어야 해요.', 'err');
+  else if (dirty()) setStatus('저장하지 않은 변경 사항이 있어요.', 'dirty');
+}
+
+function render(){
+  const list = $('list'); list.textContent='';
+  items.forEach((url,i)=>{
+    const id = videoId(url);
+    const row = document.createElement('div'); row.className='row';
+    const num = document.createElement('span'); num.className='num'; num.textContent=i+1;
+    const img = document.createElement('img'); img.className='thumb'; img.alt=''; img.loading='lazy';
+    if (id) img.src=`https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+    const box = document.createElement('div'); box.className='grow';
+    const input = document.createElement('input'); input.type='text'; input.value=url;
+    if (!id) input.classList.add('bad');
+    input.addEventListener('input',()=>{
+      items[i]=input.value; const nid=videoId(input.value);
+      input.classList.toggle('bad',!nid); img.src = nid?`https://i.ytimg.com/vi/${nid}/mqdefault.jpg`:'';
+      refreshStatus();
+    });
+    box.append(input);
+    if (id){ const a=document.createElement('a'); a.className='open'; a.href=`https://youtu.be/${id}`; a.target='_blank'; a.rel='noopener'; a.textContent='YouTube에서 열기'; box.append(a); }
+    const btns = document.createElement('div'); btns.className='btns';
+    const mk=(t,title,fn,dis)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.title=title;b.disabled=!!dis;b.onclick=fn;return b;};
+    btns.append(
+      mk('↑','위로',()=>{[items[i-1],items[i]]=[items[i],items[i-1]];render();},i===0),
+      mk('↓','아래로',()=>{[items[i+1],items[i]]=[items[i],items[i+1]];render();},i===items.length-1),
+      mk('삭제','삭제',()=>{items.splice(i,1);render();})
+    );
+    row.append(num,img,box,btns); list.append(row);
+  });
+  refreshStatus();
+}
+
+async function load(){
+  const r = await fetch('/api/playlist',{cache:'no-store'});
+  const data = await r.json();
+  items = data.videos.map(id=>`https://youtu.be/${id}`);
+  saved = JSON.stringify(items);
+  render();
+  setStatus(data.updatedAt ? `마지막 저장: ${new Date(data.updatedAt).toLocaleString('ko-KR')}` : '아직 저장한 적 없음 (기본 목록)');
+}
+
+async function login(pw){
+  const r = await fetch('/api/auth',{method:'POST',headers:{'x-admin-password':pw}});
+  if (r.ok) return true;
+  const e = await r.json().catch(()=>({}));
+  throw new Error(e.error || '로그인 실패');
+}
+
+function show(loggedIn){
+  $('login').classList.toggle('hidden',loggedIn);
+  $('editor').classList.toggle('hidden',!loggedIn);
+  $('bar').classList.toggle('hidden',!loggedIn);
+}
+
+$('loginForm').onsubmit = async (e)=>{
+  e.preventDefault(); $('loginMsg').textContent='';
+  try{ await login($('pw').value); password=$('pw').value; localStorage.setItem('pi-admin-pw',password); show(true); await load(); }
+  catch(err){ $('loginMsg').textContent=err.message; }
+};
+$('logout').onclick=(e)=>{e.preventDefault();localStorage.removeItem('pi-admin-pw');password='';show(false);};
+
+$('addForm').onsubmit=(e)=>{
+  e.preventDefault();
+  const lines=$('newUrl').value.split(/[\s,]+/).filter(Boolean);
+  for (const l of lines){ const id=videoId(l); items.push(id?`https://youtu.be/${id}`:l); }
+  $('newUrl').value=''; render();
+};
+$('reload').onclick=()=>{ items=JSON.parse(saved); render(); setStatus('저장된 상태로 되돌렸어요.'); };
+$('save').onclick=async ()=>{
+  $('save').disabled=true; setStatus('저장 중…');
+  try{
+    const r=await fetch('/api/playlist',{method:'PUT',headers:{'content-type':'application/json','x-admin-password':password},body:JSON.stringify({videos:items})});
+    const data=await r.json();
+    if (r.status===401){ localStorage.removeItem('pi-admin-pw'); show(false); $('loginMsg').textContent=data.error; return; }
+    if (!r.ok) throw new Error(data.error + (data.invalid? ' '+data.invalid.join(', '):''));
+    items=data.videos.map(id=>`https://youtu.be/${id}`); saved=JSON.stringify(items); render();
+    setStatus(`저장했어요 (${data.videos.length}개). Pi에 10초 안팎으로 반영돼요.`,'ok');
+  }catch(err){ setStatus(err.message,'err'); refreshStatus(); }
+};
+window.addEventListener('beforeunload',(e)=>{ if(dirty()){e.preventDefault();e.returnValue='';} });
+
+(async()=>{
+  if (password){ try{ await login(password); show(true); await load(); return; }catch{ localStorage.removeItem('pi-admin-pw'); } }
+  show(false);
+})();
+</script>
+</body>
+</html>
