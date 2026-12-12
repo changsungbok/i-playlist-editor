@@ -1,4 +1,4 @@
-import { redis, KEY, readPlaylist, videoId, checkAuth } from '../lib/store.js';
+import { redis, KEY, readPlaylist, videoId } from '../lib/store.js';
 
 export default async function handler(req, res) {
   try {
@@ -15,9 +15,6 @@ export default async function handler(req, res) {
 
     if (req.method === 'PUT') {
       res.setHeader('Cache-Control', 'no-store');
-      const auth = await checkAuth(req);
-      if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
-
       const list = Array.isArray(req.body?.videos) ? req.body.videos : null;
       if (!list) return res.status(400).json({ error: '목록 형식이 올바르지 않아요.' });
       if (list.length > 500) return res.status(400).json({ error: '영상은 500개까지 저장할 수 있어요.' });

@@ -42,29 +42,17 @@
   <h1>라즈베리파이 영상 목록</h1>
   <p class="sub">링크를 고치거나 지우고 <b>저장</b>을 누르면 Pi에 몇 초 안에 반영돼요.</p>
 
-  <section id="login" class="card hidden">
-    <form id="loginForm">
-      <label for="pw">관리 비밀번호</label>
-      <div class="add" style="margin-top:8px">
-        <input id="pw" type="password" autocomplete="current-password" required>
-        <button class="primary">들어가기</button>
-      </div>
-      <p id="loginMsg" class="status err"></p>
-    </form>
-  </section>
-
-  <section id="editor" class="hidden">
+  <section id="editor">
     <div class="card"><div id="list"></div>
       <form id="addForm" class="add">
         <input id="newUrl" type="text" placeholder="YouTube 링크 붙여넣기 (여러 줄 가능)" autocomplete="off">
         <button>추가</button>
       </form>
     </div>
-    <p class="sub" style="margin-top:12px"><a href="#" id="logout" class="open">로그아웃</a></p>
   </section>
 </main>
 
-<div id="bar" class="bar hidden"><div class="in">
+<div id="bar" class="bar"><div class="in">
   <span id="status" class="status"></span>
   <button id="reload">되돌리기</button>
   <button id="save" class="primary">저장하기</button>
@@ -72,7 +60,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-let items = [], saved = '', password = localStorage.getItem('pi-admin-pw') || '';
+let items = [], saved = '';
 
 function videoId(v){
   v = String(v||'').trim();
@@ -131,26 +119,6 @@ async function load(){
   setStatus(data.updatedAt ? `마지막 저장: ${new Date(data.updatedAt).toLocaleString('ko-KR')}` : '아직 저장한 적 없음 (기본 목록)');
 }
 
-async function login(pw){
-  const r = await fetch('/api/auth',{method:'POST',headers:{'x-admin-password':pw}});
-  if (r.ok) return true;
-  const e = await r.json().catch(()=>({}));
-  throw new Error(e.error || '로그인 실패');
-}
-
-function show(loggedIn){
-  $('login').classList.toggle('hidden',loggedIn);
-  $('editor').classList.toggle('hidden',!loggedIn);
-  $('bar').classList.toggle('hidden',!loggedIn);
-}
-
-$('loginForm').onsubmit = async (e)=>{
-  e.preventDefault(); $('loginMsg').textContent='';
-  try{ await login($('pw').value); password=$('pw').value; localStorage.setItem('pi-admin-pw',password); show(true); await load(); }
-  catch(err){ $('loginMsg').textContent=err.message; }
-};
-$('logout').onclick=(e)=>{e.preventDefault();localStorage.removeItem('pi-admin-pw');password='';show(false);};
-
 $('addForm').onsubmit=(e)=>{
   e.preventDefault();
   const lines=$('newUrl').value.split(/[\s,]+/).filter(Boolean);
@@ -161,9 +129,8 @@ $('reload').onclick=()=>{ items=JSON.parse(saved); render(); setStatus('저장�
 $('save').onclick=async ()=>{
   $('save').disabled=true; setStatus('저장 중…');
   try{
-    const r=await fetch('/api/playlist',{method:'PUT',headers:{'content-type':'application/json','x-admin-password':password},body:JSON.stringify({videos:items})});
+    const r=await fetch('/api/playlist',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({videos:items})});
     const data=await r.json();
-    if (r.status===401){ localStorage.removeItem('pi-admin-pw'); show(false); $('loginMsg').textContent=data.error; return; }
     if (!r.ok) throw new Error(data.error + (data.invalid? ' '+data.invalid.join(', '):''));
     items=data.videos.map(id=>`https://youtu.be/${id}`); saved=JSON.stringify(items); render();
     setStatus(`저장했어요 (${data.videos.length}개). Pi에 10초 안팎으로 반영돼요.`,'ok');
@@ -171,10 +138,7 @@ $('save').onclick=async ()=>{
 };
 window.addEventListener('beforeunload',(e)=>{ if(dirty()){e.preventDefault();e.returnValue='';} });
 
-(async()=>{
-  if (password){ try{ await login(password); show(true); await load(); return; }catch{ localStorage.removeItem('pi-admin-pw'); } }
-  show(false);
-})();
+load().catch(()=>setStatus('목록을 불러오지 못했어요. 새로고침해 주세요.','err'));
 </script>
 </body>
 </html>
