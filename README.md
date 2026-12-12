@@ -6,6 +6,7 @@
 
 ## 구성
 - `public/index.html`: 편집 화면 (썸네일, 수정·삭제·위아래 이동·여러 줄 추가)
+- `api/check.js`: YouTube oEmbed로 각 영상이 아직 재생 가능한지 확인 (삭제/비공개/퍼가기 금지 표시)
 - `api/playlist.js`: `GET` 목록 조회(Pi가 사용, 공개), `PUT` 저장. 같은 영상 중복 제거, YouTube 링크 검사
 - 저장소: Upstash Redis (Vercel Marketplace)
 
