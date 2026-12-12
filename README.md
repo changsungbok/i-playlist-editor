@@ -7,6 +7,8 @@
 ## 구성
 - `public/index.html`: 편집 화면 (썸네일, 수정·삭제·위아래 이동·여러 줄 추가)
 - `api/check.js`: YouTube oEmbed로 각 영상이 아직 재생 가능한지 확인 (삭제/비공개/퍼가기 금지 표시)
+- `api/cron-check.js` + `vercel.json`: 매일 새벽 3시(KST) 자동 점검. 이틀 연속 재생 불가인 영상만 자동 삭제, 지운 기록은 화면에서 다시 추가 가능
+- `api/removed.js`: 자동 삭제 기록
 - `api/playlist.js`: `GET` 목록 조회(Pi가 사용, 공개), `PUT` 저장. 같은 영상 중복 제거, YouTube 링크 검사
 - 저장소: Upstash Redis (Vercel Marketplace)
 

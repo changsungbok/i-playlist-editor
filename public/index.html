@@ -52,6 +52,8 @@
         <button>추가</button>
       </form>
     </div>
+    <p class="sub" style="margin-top:12px">매일 새벽 3시쯤 자동으로 영상이 아직 있는지 점검해요. 이틀 연속 재생할 수 없는 영상은 목록에서 자동으로 지워져요.</p>
+    <div id="removedBox" class="card hidden"><b>자동으로 지운 영상</b><div id="removedList"></div></div>
   </section>
 </main>
 
@@ -124,6 +126,27 @@ function render(){
   refreshStatus();
 }
 
+async function loadRemoved(){
+  try{
+    const data=await fetch('/api/removed',{cache:'no-store'}).then(r=>r.json());
+    const inList=new Set(items.map(videoId));
+    const rows=(data.removed||[]).filter(x=>!inList.has(x.id));
+    $('removedBox').classList.toggle('hidden',!rows.length);
+    const box=$('removedList'); box.textContent='';
+    rows.forEach(x=>{
+      const row=document.createElement('div'); row.className='row';
+      const t=document.createElement('div'); t.className='grow';
+      const a=document.createElement('a'); a.className='open'; a.target='_blank'; a.rel='noopener'; a.href='https://youtu.be/'+x.id; a.textContent='https://youtu.be/'+x.id;
+      const why=document.createElement('div'); why.className='title';
+      why.textContent=new Date(x.at).toLocaleDateString('ko-KR')+' · '+(x.reason==='blocked'?'퍼가기 금지':'삭제됨/비공개');
+      t.append(a,why);
+      const b=document.createElement('button'); b.type='button'; b.textContent='다시 추가';
+      b.onclick=()=>{items.push('https://youtu.be/'+x.id); render(); checkVideos(); loadRemoved();};
+      row.append(t,b); box.append(row);
+    });
+  }catch{}
+}
+
 let checkSeq=0;
 async function checkVideos(){
   const ids=[...new Set(items.map(videoId).filter(Boolean))];
@@ -146,7 +169,7 @@ async function load(){
   const data = await r.json();
   items = data.videos.map(id=>`https://youtu.be/${id}`);
   saved = JSON.stringify(items);
-  render(); checkVideos();
+  render(); checkVideos(); loadRemoved();
   setStatus(data.updatedAt ? `마지막 저장: ${new Date(data.updatedAt).toLocaleString('ko-KR')}` : '아직 저장한 적 없음 (기본 목록)');
 }
 
